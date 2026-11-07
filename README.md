@@ -51,6 +51,22 @@ combinados; no Chrome/Edge a opção *Ao vivo* acompanha o jogo rodando).
 
 ## Controles
 
+### Porte para celular (em desenvolvimento)
+
+A branch `feat/android-touchscreen` inicia o cliente com controles por toque,
+HUD própria e teclado na tela. Experimente no PC com `Jogar Touch.bat` ou:
+
+```powershell
+.venv\Scripts\python.exe main.py --touch --training
+```
+
+O mouse simula um dedo; os testes também cobrem multitouch simultâneo. Regras,
+assets e protocolo LAN são compartilhados com o cliente PC. **Ainda não há APK
+gerado ou compatibilidade Android validada em aparelho.** Veja o estado do porte,
+os controles e os próximos marcos em [docs/ANDROID.md](docs/ANDROID.md).
+
+### Teclado e mouse
+
 | Entrada | Ação |
 | --- | --- |
 | WASD / mouse | Movimento / mira |

@@ -4,6 +4,7 @@ import math
 import pyray as rl
 from EasyCells3D.Components.CameraUI import CameraUI, RenderableUI
 from .visuals import color
+from .touch import pointers, touch_enabled
 
 INK = (26, 50, 48)
 MUTED = (102, 118, 110)
@@ -27,6 +28,7 @@ class Canvas(RenderableUI):
         self.controls = []
         self.textures = {}
         self.focus = ""
+        self.touch_contacts = set()
 
     def init(self):
         super().init()
@@ -127,6 +129,20 @@ class Canvas(RenderableUI):
         self.text("OBJETIVOS DEFINEM A VITORIA. O CORPO DEFINE O COMBATE.", 785, 685, 11, MUTED)
 
     def loop(self):
+        if touch_enabled(self.game):
+            points = pointers(getattr(self.game, "touch_emulate_mouse", False))
+            if not rl.is_window_focused():
+                self.touch_contacts = set(points)
+                return
+            fresh = [point for key, point in points.items() if key not in self.touch_contacts]
+            self.touch_contacts = set(points)
+            # At most one UI action per frame, including scene transitions.
+            for point in fresh:
+                for rect, action in reversed(self.controls):
+                    if rl.check_collision_point_rec(rl.Vector2(*point), rect):
+                        action()
+                        return
+            return
         if rl.is_mouse_button_pressed(rl.MouseButton.MOUSE_BUTTON_LEFT):
             for rect, action in reversed(self.controls):
                 if rl.check_collision_point_rec(rl.get_mouse_position(), rect):

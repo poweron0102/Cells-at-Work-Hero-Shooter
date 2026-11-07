@@ -7,6 +7,7 @@ from .catalog import HEROES, CELLS, BALANCE, can_select, unlocked
 from .screens import leave
 from .cursor import set_cursor_captured
 from .hud_portraits import draw_face
+from .touch import touch_enabled, draw_controls
 from .layout import X0, X1, Z0, Z1, RECON, RBC_NODES, DESTINATIONS
 
 INK = (24, 37, 49)
@@ -212,7 +213,8 @@ class CombatHUD(Canvas):
         self.text(str(carried), x+90, y, 22, WHITE)
         self.text(f"custo {BALANCE['colony_cost']}", x+140, y+6, 12, MUTED)
         self.text(f"Suas colonias {own}/{BALANCE['colony_limit']}", x+8, y+28, 14, WHITE)
-        self.fitted("[G] segurar: construir   [E] entregar recursos", x+8, y+52, 208, 12, MUTED)
+        hint = "Segure COLONIA / toque ENTREGAR" if touch_enabled(self.game) else "[G] segurar: construir   [E] entregar recursos"
+        self.fitted(hint, x+8, y+52, 208, 12, MUTED)
 
     def health(self, actor, kit, s):
         snapshot = (actor.hero, actor.health.value, actor.ability_cd, actor.charge)
@@ -330,7 +332,7 @@ class CombatHUD(Canvas):
             colony = self.arena.nearest_colony(actor.feet, 3.5)
             if colony and s.resources.get(actor.slot, 0) > 0 and colony['dev'] < BALANCE['colony_dev_cap']:
                 self.frame(520, 420, 240, 30)
-                self.text("[E] Entregar recursos", 534, 426, 14, WHITE)
+                self.text("Toque ENTREGAR" if touch_enabled(self.game) else "[E] Entregar recursos", 534, 426, 14, WHITE)
 
     def world_markers(self, actor, s, net):
         a = self.arena
@@ -429,11 +431,22 @@ class CombatHUD(Canvas):
         self.draw_minimap(actor, s)
         self.economy(actor, s)
         self.feed(s)
-        self.health(actor, kit, s)
-        self.loadout(actor, kit, s)
+        mobile = touch_enabled(self.game)
+        if mobile:
+            self.frame(390, 117, 500, 62)
+            self.text(f"HP {max(0, math.ceil(actor.health.value))}/{kit.health}  +{int(actor.shield.value)}", 404, 124, 20, WHITE)
+            self.text(f"MUN. {actor.weapon.ammo}/{kit.magazine}", 670, 124, 20, WHITE)
+            self.bar(404, 153, 240, actor.health.value/kit.health, TEAL, 8)
+            if actor.weapon.reload_time > 0:
+                self.text(f"RECARGA {actor.weapon.reload_time:.1f}s", 670, 154, 13, GOLD)
+        else:
+            self.health(actor, kit, s)
+            self.loadout(actor, kit, s)
         self.prompts(actor, s)
         if not actor.alive and not s.winner:
             self.respawn(actor)
+        if mobile and not self.player_input.paused and not net.error and not s.winner:
+            draw_controls(self, self.player_input.touch, actor)
         if self.player_input.paused or net.error:
             self.panel(0, 0, 1280, 720, INK, 160)
             self.panel(350, 224, 580, 278, PAPER)

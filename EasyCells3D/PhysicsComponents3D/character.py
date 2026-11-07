@@ -57,7 +57,8 @@ class CharacterController3D(Component):
         mag = flat.magnitude()
         vel = self.body.velocity
         if mag > 1e-6:
-            flat = flat / mag * self.move_speed
+            # Preserve analog intensity; keyboard diagonals still cap at full speed.
+            flat = flat / max(1.0, mag) * self.move_speed
             self.body.velocity = Vec3(flat.x, vel.y, flat.z)
         else:
             self.body.velocity = Vec3(0.0, vel.y, 0.0)

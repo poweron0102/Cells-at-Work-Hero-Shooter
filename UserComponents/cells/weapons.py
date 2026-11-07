@@ -29,6 +29,7 @@ from EasyCells3D.Geometry import Vec3
 from . import model_lighting
 from .models import _rot, _about, _compose, _to_matrix, _IDENTITY
 from . import shots
+from .touch import is_android
 
 ASSET_DIR = Path(__file__).resolve().parents[2] / 'Assets' / 'Weapons'
 WEAPON_KEYS = ('neutrophil', 'macrophage', 'b_cell', 'killer_t', 'pneumococcus', 'staphylococcus',
@@ -226,6 +227,8 @@ def clear_depth():
         try:
             if sys.platform == 'win32':
                 lib = ctypes.windll.opengl32
+            elif is_android():
+                lib = ctypes.CDLL('libGLESv2.so')
             else:
                 lib = ctypes.CDLL(ctypes.util.find_library('GL') or 'libGL.so.1')
             _glclear = lib.glClear

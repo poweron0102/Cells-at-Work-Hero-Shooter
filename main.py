@@ -7,6 +7,7 @@ from EasyCells3D import Game
 from EasyCells3D.Components import Component
 from EasyCells3D.NetworkComponents.RpcLog import RpcLog
 from UserComponents.cells.session import connect
+from UserComponents.cells.touch import is_android
 
 
 class FrameLimit(Component):
@@ -31,6 +32,7 @@ def main():
     mode.add_argument("--join", metavar="IP")
     parser.add_argument("--port", type=int, default=25765)
     parser.add_argument("--name", default="Worker 1146")
+    parser.add_argument("--touch", action="store_true", help="Touchscreen controls (mouse simulation on PC)")
     parser.add_argument("--training", action="store_true", help="Host a practice match with five bots")
     parser.add_argument("--rpc-log", nargs="?", const="", metavar="ARQUIVO",
                         help="Grava todas as chamadas de rede (RPC/variáveis) em JSON Lines; "
@@ -52,6 +54,8 @@ def main():
         rl.set_config_flags(rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
     game = Game("menu", "Cells at Work | Abrasion", screen_resolution=(1280, 720),
                 dynamic_resolution=not args.hidden, target_fps=60)
+    game.touch_enabled = args.touch or is_android()
+    game.touch_emulate_mouse = args.touch and not is_android()
     try:
         if args.host or args.join or args.training:
             connect(game, args.join or "0.0.0.0", args.port, not bool(args.join), args.name)

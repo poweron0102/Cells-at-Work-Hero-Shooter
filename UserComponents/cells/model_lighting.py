@@ -11,6 +11,7 @@ matNormal, matView, colDiffuse) para funcionar direto com ``rl.draw_mesh``.
 Carregamento preguiçoso: nada de GPU acontece na importação.
 """
 import pyray as rl
+from .shaders import shader_sources
 
 VERTEX = '''#version 330
 in vec3 vertexPosition;
@@ -78,7 +79,7 @@ def shader():
     """Shader toon (carregado na primeira chamada; requer contexto OpenGL)."""
     global _shader, _highlight_loc, _highlight, _light_loc, _light
     if _shader is None:
-        _shader = rl.load_shader_from_memory(VERTEX, FRAGMENT)
+        _shader = rl.load_shader_from_memory(*shader_sources(VERTEX, FRAGMENT))
         _highlight_loc = rl.get_shader_location(_shader, 'highlight')
         _light_loc = rl.get_shader_location(_shader, 'lightDir')
         _highlight = _light = None

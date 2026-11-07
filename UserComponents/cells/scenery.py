@@ -8,6 +8,7 @@ Carregado sob demanda: servidores e testes sem GPU nunca abrem o modelo.
 import pyray as rl
 from EasyCells3D.Components.Camera3D import Renderable3D
 from .layout import MAP_FOLDER, MAP_FILE
+from .shaders import shader_sources
 
 FOG = (0.955, 0.915, 0.835)
 
@@ -213,12 +214,12 @@ def _load():
     model = rl.load_model(str(MAP_FOLDER / MAP_FILE))
     if not rl.is_model_valid(model):
         raise RuntimeError(f'Falha ao carregar {MAP_FILE}')
-    shader = rl.load_shader_from_memory(VERTEX, FRAGMENT)
+    shader = rl.load_shader_from_memory(*shader_sources(VERTEX, FRAGMENT))
     for i in range(model.materialCount):
         model.materials[i].shader = shader
     _Shared.model, _Shared.shader = model, shader
     _Shared.locs = {name: rl.get_shader_location(shader, name) for name in ('viewPos', 'time', 'fogColor', 'fogDensity')}
-    _Shared.sky_shader = rl.load_shader_from_memory(SKY_VERTEX, SKY_FRAGMENT)
+    _Shared.sky_shader = rl.load_shader_from_memory(*shader_sources(SKY_VERTEX, SKY_FRAGMENT))
     sky = rl.load_model_from_mesh(rl.gen_mesh_sphere(800, 16, 16))
     sky.materials[0].shader = _Shared.sky_shader
     _Shared.sky = sky

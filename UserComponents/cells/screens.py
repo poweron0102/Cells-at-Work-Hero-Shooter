@@ -3,6 +3,7 @@ import pyray as rl
 from .ui_base import Canvas, INK, MUTED, PAPER, TEAL, RED, LINE, WHITE
 from .catalog import HEROES, CELLS, BACTERIA, can_select, unlocked
 from .session import connect, disconnect
+from .touch import touch_enabled
 
 
 class MenuScreen(Canvas):
@@ -12,6 +13,7 @@ class MenuScreen(Canvas):
         self.name = "Worker 1146"
         self.error = ""
         self.show_help = False
+        self.keyboard_upper = False
 
     def open_session(self, host):
         try:
@@ -41,6 +43,31 @@ class MenuScreen(Canvas):
         self.text(getattr(self, field)+("|" if self.focus == field else ""), x+12, y+10, 18)
         self.controls.append((self.rect(x, y, w, 43), lambda: setattr(self, "focus", field)))
 
+    def edit_text(self, value):
+        current = getattr(self, self.focus)
+        limit = 48 if self.focus == "ip" else 20
+        setattr(self, self.focus, (current+value)[:limit])
+
+    def keyboard(self):
+        # In-game keyboard also works before an Android IME bridge is available.
+        self.panel(0, 90, 1280, 575, PAPER)
+        self.controls = []
+        self.text("IP DO SERVIDOR" if self.focus == "ip" else "SEU NOME", 110, 118, 24)
+        self.panel(110, 165, 1060, 53, WHITE)
+        self.text(getattr(self, self.focus)+"|", 130, 180, 24)
+        for row, letters in enumerate(("1234567890", "qwertyuiop", "asdfghjkl.", "zxcvbnm-_@")):
+            if self.keyboard_upper:
+                letters = letters.upper()
+            for column, char in enumerate(letters):
+                self.button(char, 110+column*106, 242+row*70, 96,
+                            lambda c=char: self.edit_text(c), h=58)
+        self.button("MAIUSC.", 110, 538, 184, lambda: setattr(self, "keyboard_upper", not self.keyboard_upper), h=60)
+        self.button("ESPACO", 306, 538, 234, lambda: self.edit_text(" "), h=60)
+        self.button("APAGAR", 552, 538, 184,
+                    lambda: setattr(self, self.focus, getattr(self, self.focus)[:-1]), h=60)
+        self.button("LIMPAR", 748, 538, 184, lambda: setattr(self, self.focus, ""), h=60)
+        self.button("CONCLUIR", 944, 538, 226, lambda: setattr(self, "focus", ""), True, h=60)
+
     def render(self):
         self.chrome("01 / CENTRAL DE OPERACOES")
         self.panel(685, 96, 551, 552, (219, 230, 213))
@@ -68,6 +95,8 @@ class MenuScreen(Canvas):
         self.text("8 HEROIS", 244, 579, 13, TEAL)
         self.text("1 CORPO VIVO", 437, 579, 13, TEAL)
         self.text(self.error or "BAIRRO ARTERIAL  /  Escolta, hemacias, colonias e reconhecimento", 47, 617, 13, RED if self.error else MUTED)
+        if self.focus and touch_enabled(self.game):
+            self.keyboard()
 
 
 def leave(game):
