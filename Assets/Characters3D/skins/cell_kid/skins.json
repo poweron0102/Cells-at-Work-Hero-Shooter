@@ -1,0 +1,36 @@
+{
+ "base": "cell_kid",
+ "default": "erythroblast_a",
+ "optional": [
+  "pompom"
+ ],
+ "skins": {
+  "erythroblast_a": {
+   "texture": "erythroblast_a.jpg",
+   "cell": "erythroblast",
+   "parts": [
+    "pompom"
+   ]
+  },
+  "erythroblast_b": {
+   "texture": "erythroblast_b.jpg",
+   "cell": "erythroblast",
+   "parts": [
+    "pompom"
+   ]
+  },
+  "erythroblast_c": {
+   "texture": "erythroblast_c.jpg",
+   "cell": "erythroblast",
+   "parts": [
+    "pompom"
+   ]
+  },
+  "myelocyte": {
+   "texture": "myelocyte.jpg",
+   "cell": "myelocyte",
+   "parts": []
+  }
+ },
+ "source": "referencias/scripts/personagens/cell_variants.py"
+}

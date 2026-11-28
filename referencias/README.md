@@ -9,7 +9,7 @@ buscar ou editar esses arquivos fica aqui em `referencias/`.
 | --- | --- | --- |
 | `Maps/BairroArterial/` | `BairroArterial.glb`, colisão e marcadores em `runtime.json`, navegação em `nav.json`. | `scripts/mapa/` ([detalhes](../docs/MAPA_BAIRRO_ARTERIAL.md)) |
 | `Maps/Timo/`, `Maps/MedulaOssea/`, `Maps/Coracao/` | Os mapas novos, no mesmo formato (o `runtime.json` traz também o modo, as valvas e a colisão vazada dos alambrados). | `scripts/mapa/` ([detalhes](../docs/MAPAS_NOVOS.md)) |
-| `Characters3D/` | Modelos `.glb` dos heróis e NPCs + metadados `.json`. | `scripts/personagens/build_characters.py`, `export_macrophage.py` e `tripo_characters.py` |
+| `Characters3D/` | Modelos `.glb` dos heróis e NPCs + metadados `.json`; `skins/<base>/` traz as texturas e o `skins.json` dos figurantes. | `scripts/personagens/build_characters.py`, `export_macrophage.py`, `tripo_characters.py` e `cell_variants.py` |
 | `Weapons/` | Modelos `.glb` das armas + metadados `.json`. | `scripts/personagens/build_weapons.py` |
 | `characters/` | Retratos 2D (`<herói>.png`) dos menus. | `scripts/personagens/fetch_references.py` |
 | `characters/faces/` | Folhas de expressão (`<herói>.png`) recortadas pela HUD (`hud_portraits.py`). | `scripts/personagens/fetch_references.py` |
@@ -28,8 +28,9 @@ buscar ou editar esses arquivos fica aqui em `referencias/`.
 | `blender/` | Fontes editáveis: `BairroArterial.blend`, `Timo.blend`, `MedulaOssea.blend` e `Coracao.blend` (mapas), `macrophage.blend` e as cenas geradas de `b_cell`, `red_blood_cell` e `platelet` (esqueleto e ações). |
 | `Tripo 3D assets/` | Modelos do Tripo com esqueleto Mixamo (hemácia, plaqueta, Célula B, Macrófaga e a escopeta). |
 | `animacoes/mesh2motion/` | Clipes CC0 do Mesh2Motion usados nos modelos do Tripo ([SOURCES.md](animacoes/mesh2motion/SOURCES.md)). |
+| `fontes/` | Fonte completa (com kanji) usada só para gerar assets: o "細胞" das camisetas das células comuns ([README](fontes/README.md)). |
 | `scripts/mapa/` | Montagem dos mapas no Blender (`build_distrito`, a biblioteca `distrito_geo` e um layout por mapa: `distrito_layout`, `timo_layout`, `medula_layout`, `coracao_layout`), exportação (`export_distrito`, `rebuild_distrito`) e navegação (`build_navmesh`). Todos aceitam `--map`. |
-| `scripts/personagens/` | Modelagem dos personagens e armas no Blender e download do acervo oficial. |
+| `scripts/personagens/` | Modelagem dos personagens e armas no Blender, figurantes derivados do Tripo (`cell_variants.py` + `texel_regions.py`) e download do acervo oficial. |
 | `scripts/audio/` | Síntese dos efeitos sonoros e recorte das falas. |
 
 Ferramentas de verificação e captura (`check_*`, `render_district`, `map_check`, `plot_map`, `build_player_guide`)
@@ -48,6 +49,7 @@ $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 # Personagens e armas
 & $blender --background --factory-startup --python referencias\scripts\personagens\build_characters.py
 & $blender --background --factory-startup --python referencias\scripts\personagens\tripo_characters.py
+& $blender --background --factory-startup --python referencias\scripts\personagens\cell_variants.py
 & $blender --background --factory-startup --python referencias\scripts\personagens\build_weapons.py
 # Retratos e faces (requer internet)
 .venv\Scripts\python.exe referencias\scripts\personagens\fetch_references.py

@@ -57,12 +57,43 @@ def shaded_box(center, size, yaw, rgb, ink=(40, 34, 40)):
                 rl.draw_line_3d(corners[i], corners[j], line)
 
 
-def model(key):
+def model(key, skin=None):
+    """Modelo compartilhado por (base, skin): as skins de uma base dividem esqueleto e skinning."""
     from .models import CharacterModel
     cache = model.__dict__.setdefault('cache', {})
-    if key not in cache:
-        cache[key] = CharacterModel(key)
-    return cache[key]
+    entry = cache.get((key, skin))
+    if entry is None:
+        entry = cache[(key, skin)] = CharacterModel(key, skin)
+    return entry
+
+
+# Visuais dos figurantes: (base, skin). Hemácias variam cabelo e há hemácias homens (corpo da Célula B);
+# na Medula as crianças são eritroblastos e mielócitos (referencias/scripts/personagens/cell_variants.py).
+RBC_LOOKS = (('red_blood_cell', None), ('red_blood_cell', 'rbc_brown'), ('cell_male', 'rbc_male_a'),
+             ('red_blood_cell', None), ('red_blood_cell', 'rbc_black'), ('cell_male', 'rbc_male_b'),
+             ('red_blood_cell', 'rbc_chestnut'))
+KID_LOOKS = (('cell_kid', 'erythroblast_a'), ('cell_kid', 'erythroblast_b'), ('cell_kid', 'erythroblast_c'),
+             ('cell_kid', 'myelocyte'))
+# Comboio do Coração: quem puxa/empurra (0-3) e quem carrega caixas (4-5).
+CONVOY_CREW = (('red_blood_cell', None), ('cell_male', 'rbc_male_a'), ('red_blood_cell', 'rbc_brown'),
+               ('cell_male', 'rbc_male_b'), ('red_blood_cell', 'rbc_black'), ('cell_male', 'rbc_male_a'))
+# Multidão de cada mapa: (base, skin, peso). Timo: timócitos; demais: hemácias, células comuns e plaquetas.
+CROWDS = {
+    'timo': (('cell_kid_bare', 'thymocyte_a', 1), ('cell_kid_bare', 'thymocyte_b', 1),
+             ('cell_kid_bare', 'thymocyte_c', 1)),
+    None: (('red_blood_cell', None, 3), ('red_blood_cell', 'rbc_brown', 1), ('red_blood_cell', 'rbc_black', 1),
+           ('red_blood_cell', 'rbc_chestnut', 1), ('red_blood_cell', 'general_female', 2),
+           ('cell_male', 'general_male_a', 2), ('cell_male', 'general_male_b', 2),
+           ('cell_male', 'rbc_male_a', 1), ('cell_male', 'rbc_male_b', 1), ('platelet', None, 3)),
+}
+CROWD_GROUPS = 3  # poses distintas por base na multidão (o skinning é na CPU: um por grupo)
+
+
+def rbc_look(ident, kid):
+    """(base, skin) fixo de cada hemácia (ou criança da Medula) pelo id."""
+    looks = KID_LOOKS if kid else RBC_LOOKS
+    index = ident * 5 + 2 if isinstance(ident, int) else sum(map(ord, str(ident)))
+    return looks[index % len(looks)]
 
 
 class Block(Renderable3D):
@@ -273,18 +304,20 @@ class ArenaEffects(Renderable3D):
         crew = ((1.65, -.55), (1.65, .55), (-1.65, -.5), (-1.65, .5), (0, 1.25), (0, -1.25))
         if s.wound_closed:
             moving = False
-        for group in (0, 1):
-            motion = None
-            for i in range(group, len(crew), 2):
-                f, r = crew[i]
-                px = cx+dx*f+right[0]*r
-                pz = cz+dz*f+right[1]*r
-                if not self.visible(px, cy, pz):
-                    continue
-                if motion is None:
-                    motion = self.animate('convoy', group, 'red_blood_cell', (cx, cy, cz), now, cycle=group*.5,
-                                          layers={'Carry': 1.0 if i >= 4 else 0.0})
-                model('red_blood_cell').draw(Vec3(px, cy, pz), yaw, phase+i*1.7, moving, motion=motion)
+        # Uma pose por (base, lado, carregando): quem tem o mesmo corpo e a mesma tarefa divide o skinning.
+        motions = {}
+        for i, (f, r) in enumerate(crew):
+            px = cx+dx*f+right[0]*r
+            pz = cz+dz*f+right[1]*r
+            if not self.visible(px, cy, pz):
+                continue
+            base, skin = CONVOY_CREW[i]
+            group, carry = i % 2, i >= 4
+            key = (base, group, carry)
+            if key not in motions:
+                motions[key] = self.animate('convoy', key, base, (cx, cy, cz), now, cycle=group*.5,
+                                            layers={'Carry': 1.0 if carry else 0.0})
+            model(base, skin).draw(Vec3(px, cy, pz), yaw, phase+i*1.7, moving, motion=motions[key])
         if not s.wound_closed:
             for k in range(1, 16):
                 p = a.path.at(s.escort+k*1.6)
@@ -427,15 +460,19 @@ class ArenaEffects(Renderable3D):
                 continue
             scale = cell.get('scale', 1.0)
             crying = cell['state'] == 'cry'
+            # Medula: eritroblastos e mielócitos (base de criança, já modelada na altura delas); fora dela,
+            # hemácias com cabelos variados e hemácias homens.
+            kid = scale < 1.0
+            base, skin = rbc_look(ident, kid)
             # Caixa de oxigênio nas mãos (camada Carry); na fuga, corre abraçada a ela. A criança que
             # largou a caixa de treino volta correndo de mãos vazias.
-            motion = self.animate('rbc', ident, 'red_blood_cell', (x, y, z), now,
+            motion = self.animate('rbc', ident, base, (x, y, z), now,
                                   run=1.0 if cell['state'] in ('flee', 'cry') else 0.0,
                                   layers={'Carry': 0.0 if crying else 1.0})
             scared = cell['state'] in ('flee', 'hide', 'cry')
-            model('red_blood_cell').draw(Vec3(x, y, z), cell['yaw'], cell['phase'], cell['moving'],
-                                         0, 0, 0, rl.Color(255, 200, 200, 255) if scared else None,
-                                         motion=motion, scale=scale)
+            model(base, skin).draw(Vec3(x, y, z), cell['yaw'], cell['phase'], cell['moving'],
+                                   0, 0, 0, rl.Color(255, 200, 200, 255) if scared else None,
+                                   motion=motion, scale=1.0 if kid else scale)
             top = y+2.3*scale
             if crying:
                 # Lagrimas saltando (choro de anime) acima da cabeca.
@@ -505,16 +542,23 @@ class ArenaEffects(Renderable3D):
             rnd = random.Random(5)
             spots = layout.AMBIENT_SPOTS[:]
             rnd.shuffle(spots)
-            # Quatro grupos de pose por tipo: o skinning (CPU, no raylib) é feito uma vez por grupo.
-            self.crowd = sorted(((p, rnd.choice(('red_blood_cell', 'red_blood_cell', 'platelet')), rnd.randrange(4),
-                                  rnd.uniform(0, math.tau)) for p in spots[:40]), key=lambda c: (c[1], c[2]))
-        for (x, y, z, yaw), key, group, phase in self.crowd:
+            looks = CROWDS.get(layout.MAP_KEY, CROWDS[None])
+            weights = [w for _, _, w in looks]
+            crowd = []
+            for p in spots[:40]:
+                base, skin, _ = rnd.choices(looks, weights)[0]
+                crowd.append((p, base, skin, rnd.randrange(CROWD_GROUPS), rnd.uniform(0, math.tau)))
+            # Grupos de pose por base: o skinning (CPU, no raylib) é feito uma vez por grupo, e as skins da
+            # mesma base só trocam a textura.
+            self.crowd = sorted(crowd, key=lambda c: (c[1], c[3], c[2] or ''))
+        for (x, y, z, yaw), base, skin, group, phase in self.crowd:
             if not self.visible(x, y, z):
                 continue
-            offset = group*math.tau/4
+            offset = group*math.tau/CROWD_GROUPS
             sway = math.sin(self.time*(1+group*.2)+phase)*.25
-            model(key).draw(Vec3(x, y, z), yaw+sway, offset+self.time, False, 0, 0,
-                            max(0, math.sin(self.time*.7+offset))*.25, motion={'time': self.time+offset*1.3, 'sync': True})
+            model(base, skin).draw(Vec3(x, y, z), yaw+sway, offset+self.time, False, 0, 0,
+                                   max(0, math.sin(self.time*.7+offset))*.25,
+                                   motion={'time': self.time+offset*1.3, 'sync': True})
 
     def render(self):
         self.time += rl.get_frame_time()

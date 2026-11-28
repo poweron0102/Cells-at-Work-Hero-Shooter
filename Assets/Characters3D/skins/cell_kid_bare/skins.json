@@ -1,0 +1,27 @@
+{
+ "base": "cell_kid_bare",
+ "default": "thymocyte_a",
+ "optional": [
+  "glasses"
+ ],
+ "skins": {
+  "thymocyte_a": {
+   "texture": "thymocyte_a.jpg",
+   "cell": "thymocyte",
+   "parts": []
+  },
+  "thymocyte_b": {
+   "texture": "thymocyte_b.jpg",
+   "cell": "thymocyte",
+   "parts": [
+    "glasses"
+   ]
+  },
+  "thymocyte_c": {
+   "texture": "thymocyte_c.jpg",
+   "cell": "thymocyte",
+   "parts": []
+  }
+ },
+ "source": "referencias/scripts/personagens/cell_variants.py"
+}

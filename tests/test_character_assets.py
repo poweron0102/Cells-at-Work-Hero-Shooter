@@ -4,9 +4,11 @@ import struct
 import unittest
 from pathlib import Path
 
-from UserComponents.cells.models import ASSET_DIR, CHARACTER_KEYS, raylib_mesh_indices, read_glb
+from UserComponents.cells.models import (ASSET_DIR, CHARACTER_KEYS, CROWD_KEYS, SKIN_DIR, load_skins,
+                                         raylib_mesh_indices, read_glb)
 
 SWINGS = {'static', 'arm', 'leg', 'weapon', 'tail', 'tentacle', 'head'}
+ALL_KEYS = CHARACTER_KEYS + CROWD_KEYS
 
 
 class CharacterAssetTests(unittest.TestCase):
@@ -17,7 +19,7 @@ class CharacterAssetTests(unittest.TestCase):
 
     def test_all_keys_exist(self):
         self.assertEqual(len(CHARACTER_KEYS), 10)
-        for key in CHARACTER_KEYS:
+        for key in ALL_KEYS:
             self.assertTrue((ASSET_DIR / f'{key}.glb').is_file(), key)
             self.assertTrue((ASSET_DIR / f'{key}.json').is_file(), key)
 
@@ -33,9 +35,11 @@ class CharacterAssetTests(unittest.TestCase):
         """Hemácia, plaqueta e Célula B: malha com pele, clipes cíclicos fechados e camadas conhecidas."""
         moving = {'Idle': 'head', 'Walk': 'thigh.L', 'Run': 'thigh.L', 'Repair': 'forearm.R', 'Carry': 'forearm.R',
                   'Wave': 'forearm.R'}
+        crowd = {'Idle', 'Walk', 'Run', 'Carry', 'Wave'}
         for key, expected in (('platelet', {'Idle', 'Walk', 'Repair'}),
                               ('red_blood_cell', {'Idle', 'Walk', 'Run', 'Carry', 'Wave'}),
-                              ('b_cell', {'Idle', 'Walk', 'Run', 'Jump', 'Land', 'Fire', 'Reload', 'Melee', 'Sit'})):
+                              ('b_cell', {'Idle', 'Walk', 'Run', 'Jump', 'Land', 'Fire', 'Reload', 'Melee', 'Sit'}),
+                              *((k, crowd) for k in CROWD_KEYS)):
             gltf, binary, meta = self.load(key)
             for node in gltf['nodes']:
                 if 'mesh' in node:
@@ -66,7 +70,7 @@ class CharacterAssetTests(unittest.TestCase):
         self.assertEqual(meta['layers']['Carry'], 'arms')  # pose leve: só braços e caixa sobre a caminhada
 
     def test_mesh_indices_match_raylib_order(self):
-        for key in CHARACTER_KEYS:
+        for key in ALL_KEYS:
             with self.subTest(key=key):
                 gltf, _, meta = self.load(key)
                 mapping, count = raylib_mesh_indices(gltf)
@@ -122,7 +126,7 @@ class CharacterAssetTests(unittest.TestCase):
         self.assertIn(meta['mount']['bone'], {gltf['nodes'][j]['name'] for j in joints})
 
     def test_primitives_have_colors_normals_and_fit_u16(self):
-        for key in CHARACTER_KEYS:
+        for key in ALL_KEYS:
             with self.subTest(key=key):
                 gltf, _, _ = self.load(key)
                 for mesh in gltf['meshes']:
@@ -133,7 +137,7 @@ class CharacterAssetTests(unittest.TestCase):
                         self.assertLessEqual(gltf['accessors'][attrs['POSITION']]['count'], 65535)
 
     def test_feet_on_ground_and_height(self):
-        for key in CHARACTER_KEYS:
+        for key in ALL_KEYS:
             with self.subTest(key=key):
                 gltf, _, meta = self.load(key)
                 mins, maxs = [], []
@@ -148,7 +152,7 @@ class CharacterAssetTests(unittest.TestCase):
 
     def test_bodies_face_plus_z(self):
         """Pontas dos pés (ou cabeça do quadrúpede) ficam em +Z: o modelo olha para +Z."""
-        for key in CHARACTER_KEYS:
+        for key in ALL_KEYS:
             with self.subTest(key=key):
                 gltf, binc, meta = self.load(key)
                 mapping, _ = raylib_mesh_indices(gltf)
@@ -179,6 +183,33 @@ class CharacterAssetTests(unittest.TestCase):
                     acc = gltf['accessors'][prim['attributes']['POSITION']]
                     zs.append((acc['max'][2] - part['pivot'][2]) - (part['pivot'][2] - acc['min'][2]))
                 self.assertGreater(sum(zs) / len(zs), 0.0)
+
+    def test_crowd_skins(self):
+        """Skins dos figurantes: texturas presentes, peças opcionais do GLB e os tipos de célula pedidos."""
+        cells = set()
+        for key in (*CROWD_KEYS, 'red_blood_cell'):
+            with self.subTest(key=key):
+                skins = load_skins(key)
+                self.assertIsNotNone(skins)
+                _, _, meta = self.load(key)
+                parts = {p['name']: p for p in meta['parts']}
+                optional = {n for n, p in parts.items() if p.get('optional')}
+                self.assertEqual(optional, set(skins['optional']))
+                self.assertEqual(meta.get('skin'), skins['default'])
+                if skins['default'] is not None:
+                    self.assertIn(skins['default'], skins['skins'])
+                for name, skin in skins['skins'].items():
+                    self.assertTrue((SKIN_DIR / key / skin['texture']).is_file(), name)
+                    self.assertLessEqual(set(skin['parts']), optional)
+                    cells.add(skin['cell'])
+        self.assertLessEqual({'erythroblast', 'myelocyte', 'thymocyte', 'general', 'red_blood_cell'}, cells)
+
+    def test_crowd_kids_scale_matches_medula(self):
+        """Eritroblastos são desenhados em escala 1: a base já tem a altura da criança da Medula."""
+        from UserComponents.cells.npcs import KID_SCALE
+        _, _, rbc = self.load('red_blood_cell')
+        _, _, kid = self.load('cell_kid')
+        self.assertAlmostEqual(kid['height'], rbc['height'] * KID_SCALE, delta=.02)
 
 
 if __name__ == '__main__':

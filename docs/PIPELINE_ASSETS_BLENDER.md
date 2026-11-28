@@ -103,6 +103,49 @@ Para trocar um clipe, edite `CHARACTERS` no script e rode:
 
 As cenas ficam em `referencias/blender/<chave>.blend`, com as ações no Editor de Ações.
 
+## Figurantes: eritroblastos, mielócitos, timócitos, células comuns e hemácias variadas
+
+`cell_variants.py` deriva os figurantes dos mesmos modelos do Tripo, sem modelos novos. Cada **base** é um
+GLB com esqueleto e os clipes Idle, Walk, Run, Carry e Wave. Cada **skin** é uma textura recolorida. O jogo
+troca só a textura do corpo, então as skins de uma base dividem o skinning (CPU).
+
+| Base | Corpo | Geometria | Skins |
+| --- | --- | --- | --- |
+| `cell_kid` (1,28 m = hemácia × `KID_SCALE`) | plaqueta | cabelo comprido vira chanel; boné vira boina (aba recolhida, copa estufada); pompom opcional | `erythroblast_a/b/c`, `myelocyte` |
+| `cell_kid_bare` (1,45 m) | plaqueta | chanel; copa e aba do boné projetadas numa elipsoide (corte tigela); óculos opcionais | `thymocyte_a/b/c` (b com óculos) |
+| `cell_male` (1,80 m) | Célula B | — | `rbc_male_a/b`, `general_male_a/b` (camiseta com "細胞") |
+| `red_blood_cell` | hemácia (GLB de `tripo_characters.py`, intocado) | — | `rbc_brown`, `rbc_black`, `rbc_chestnut`, `general_female` |
+
+Como as peças são achadas, em `texel_regions.py` e nas regras de `cell_variants.py`:
+
+1. Cada triângulo é rasterizado no espaço UV. Assim cada texel ganha posição 3D, normal, osso dominante e
+   a peça solta da malha a que pertence; o Tripo entrega boné, mechas e roupa como ilhas separadas.
+2. Uma regra por fonte separa as regiões (cabelo, boné, aba, jaqueta, camiseta, bermuda...). A regra usa
+   matiz, saturação e valor, a altura normalizada, os ossos e, quando a cor não basta, a peça inteira. Um
+   exemplo é o vermelho do boné e do cabelo da hemácia, que é o mesmo.
+3. Cada skin recolore as regiões pela razão de luminância: o texel novo é a cor alvo × L/L_mediana. Isso
+   preserva sombras e traços. No boné da plaqueta a luminância é borrada antes, para sumir com o "血小板".
+   Suspensórios e o letreiro "細胞" são projetados pela posição 3D dos texels. O letreiro usa a M PLUS
+   Rounded completa de `referencias/fontes/`.
+
+As peças opcionais (pompom, óculos) ficam marcadas `optional` no JSON da base. `skins/<base>/skins.json`
+diz quais delas cada skin mostra, além do tipo de célula. A skin padrão vai embutida no GLB; as outras
+ficam em `Assets/Characters3D/skins/<base>/<skin>.jpg` (2048², JPEG).
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --factory-startup --python referencias\scripts\personagens\cell_variants.py -- --only cell_kid,cell_kid_bare,cell_male,red_blood_cell
+# Só as regiões pintadas sobre cada fonte (para ajustar as regras):
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --factory-startup --python referencias\scripts\personagens\cell_variants.py -- --labels
+```
+
+As folhas de contato vão para `.scratch/characters/`: `skins_<base>.png` e `labels_<fonte>.png`. No jogo,
+`visuals.py` escolhe o visual de cada NPC:
+
+- a hemácia pelo id;
+- na Medula, eritroblastos e mielócitos;
+- a tripulação do comboio;
+- a multidão: timócitos no Timo; nos demais mapas, hemácias, células comuns e plaquetas.
+
 ## Braços de primeira pessoa
 
 Todos os heróis usam braços com esqueleto em primeira pessoa

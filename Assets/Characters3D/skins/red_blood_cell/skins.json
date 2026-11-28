@@ -1,0 +1,28 @@
+{
+ "base": "red_blood_cell",
+ "default": null,
+ "optional": [],
+ "skins": {
+  "rbc_brown": {
+   "texture": "rbc_brown.jpg",
+   "cell": "red_blood_cell",
+   "parts": []
+  },
+  "rbc_black": {
+   "texture": "rbc_black.jpg",
+   "cell": "red_blood_cell",
+   "parts": []
+  },
+  "rbc_chestnut": {
+   "texture": "rbc_chestnut.jpg",
+   "cell": "red_blood_cell",
+   "parts": []
+  },
+  "general_female": {
+   "texture": "general_female.jpg",
+   "cell": "general",
+   "parts": []
+  }
+ },
+ "source": "referencias/scripts/personagens/cell_variants.py"
+}

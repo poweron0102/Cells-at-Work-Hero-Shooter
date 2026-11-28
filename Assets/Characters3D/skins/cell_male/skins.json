@@ -1,0 +1,28 @@
+{
+ "base": "cell_male",
+ "default": "rbc_male_a",
+ "optional": [],
+ "skins": {
+  "rbc_male_a": {
+   "texture": "rbc_male_a.jpg",
+   "cell": "red_blood_cell",
+   "parts": []
+  },
+  "rbc_male_b": {
+   "texture": "rbc_male_b.jpg",
+   "cell": "red_blood_cell",
+   "parts": []
+  },
+  "general_male_a": {
+   "texture": "general_male_a.jpg",
+   "cell": "general",
+   "parts": []
+  },
+  "general_male_b": {
+   "texture": "general_male_b.jpg",
+   "cell": "general",
+   "parts": []
+  }
+ },
+ "source": "referencias/scripts/personagens/cell_variants.py"
+}

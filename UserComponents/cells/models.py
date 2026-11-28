@@ -18,6 +18,9 @@ from . import model_lighting
 ASSET_DIR = Path(__file__).resolve().parents[2] / 'Assets' / 'Characters3D'
 CHARACTER_KEYS = ('neutrophil', 'macrophage', 'b_cell', 'killer_t', 'pneumococcus', 'staphylococcus',
                   'pseudomonas', 'streptococcus', 'red_blood_cell', 'platelet')
+# Figurantes (referencias/scripts/personagens/cell_variants.py): bases com esqueleto e várias skins.
+CROWD_KEYS = ('cell_kid', 'cell_kid_bare', 'cell_male')
+SKIN_DIR = ASSET_DIR / 'skins'
 _ffi = _raw.ffi
 _DrawMesh = _raw.DrawMesh
 _WHITE = (255, 255, 255, 255)
@@ -61,6 +64,22 @@ def raylib_mesh_indices(gltf):
 
 def load_meta(key):
     return json.loads((ASSET_DIR / f'{key}.json').read_text(encoding='utf-8'))
+
+
+def load_skins(key):
+    """``skins/<key>/skins.json`` (textura, tipo de célula e peças opcionais de cada skin) ou None."""
+    path = SKIN_DIR / key / 'skins.json'
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def skin_names(key, cell=None):
+    """Skins da base (só as do tipo ``cell``, se dado), na ordem do arquivo."""
+    meta = load_skins(key)
+    if meta is None:
+        return []
+    return [name for name, s in meta['skins'].items() if cell is None or s.get('cell') == cell]
 
 
 # --------------------------------------------------------------------------------------
@@ -125,7 +144,8 @@ def _slash(a):
 # --------------------------------------------------------------------------------------
 
 class _Part:
-    __slots__ = ('name', 'mesh', 'texture', 'swing', 'pivot', 'parent', 'phase', 'amp', 'action', 'side')
+    __slots__ = ('name', 'mesh', 'texture', 'swing', 'pivot', 'parent', 'phase', 'amp', 'action', 'side',
+                 'optional')
 
     def __init__(self, entry, model):
         self.name = entry['name']
@@ -139,6 +159,8 @@ class _Part:
         self.amp = float(entry.get('amp', 0.5))
         self.action = entry.get('action')
         self.side = 1.0 if self.pivot[0] >= 0 else -1.0
+        # Peça de algumas skins só (pompom, óculos): aparece quando a skin a lista.
+        self.optional = bool(entry.get('optional'))
 
 
 class _Rig:
@@ -169,6 +191,11 @@ class _Rig:
         if self.clips:
             from .animation import RigAnimation
             self.anim = RigAnimation(self.model, self.clips, meta)
+        # Skins: a padrão (meta['skin']) é a textura embutida no GLB; as outras carregam na primeira vez.
+        self.default_skin = meta.get('skin')
+        self.skins = load_skins(key)
+        self.skin_textures = {}
+        self._loaded = []
         parts = [_Part(e, self.model) for e in meta['parts']]
         # Pais antes dos filhos (a arma usa a matriz do braço direito).
         order = {p.name: i for i, p in enumerate(parts)}
@@ -191,7 +218,30 @@ class _Rig:
                 self.unload()
                 raise ValueError(f'{key}: ponto de montagem ausente do esqueleto')
 
+    def skin(self, name):
+        """(id da textura do corpo ou None = embutida, peças opcionais visíveis) da skin ``name``."""
+        cached = self.skin_textures.get(name)
+        if cached is not None:
+            return cached
+        listing = self.skins['skins'] if self.skins else {}
+        entry = listing.get(name or self.default_skin)
+        shown = frozenset(entry.get('parts', ())) if entry else frozenset()
+        texture_id = None
+        if entry and name and name != self.default_skin:
+            path = SKIN_DIR / self.key / entry['texture']
+            if path.exists():
+                texture = rl.load_texture(str(path))
+                rl.set_texture_filter(texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+                self._loaded.append(texture)
+                texture_id = texture.id
+            else:
+                print(f'[models] skin ausente: {path}', flush=True)
+        result = self.skin_textures[name] = (texture_id, shown)
+        return result
+
     def unload(self):
+        for texture in getattr(self, '_loaded', ()):
+            rl.unload_texture(texture)
         if self.animations:
             rl.unload_model_animations(self.animations, self.animation_count)
         # O shader do material é o toon compartilhado: não deixa UnloadMaterial descarregá-lo.
@@ -257,8 +307,9 @@ class CharacterModel:
     ``draw`` não guarda estado entre chamadas: uma mesma instância pode ser compartilhada por
     vários atores/NPCs (o jogo faz isso)."""
 
-    def __init__(self, hero):
+    def __init__(self, hero, skin=None):
         self.hero = hero
+        self.skin = skin  # skins/<hero>/skins.json; None = textura do GLB
         self.phase = 0.0
         self.moving = False
         self.reveal = self.shield = 0
@@ -366,10 +417,13 @@ class CharacterModel:
         texture = material.maps[0].texture
         default_id = texture.id
         props = bool(motion and motion.get('props'))
+        skin_id, shown = rig.skin(self.skin)
         for part in rig.parts:
             if part.name in PROP_PARTS and not props:
                 continue
-            texture.id = part.texture.id
+            if part.optional and part.name not in shown:
+                continue
+            texture.id = skin_id if skin_id is not None and part.name == 'body' else part.texture.id
             if rig.clips:
                 _DrawMesh(part.mesh, material, rig.identity[0])
                 continue
